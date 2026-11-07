@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
+import 'parental_gate.dart';
 import 'sound_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -449,6 +450,15 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
   // Opens the system share sheet with the finished picture attached.
   Future<void> _shareImage() async {
     if (_exporting) return;
+        // iPad needs an anchor rectangle for the share popover.
+    final screenSize = MediaQuery.of(context).size;
+    final shareOrigin = Rect.fromCenter(
+      center: Offset(screenSize.width / 2, screenSize.height / 2),
+      width: 1,
+      height: 1,
+    );
+    final allowed = await showParentalGate(context);
+    if (!allowed || !mounted) return;
     setState(() => _exporting = true);
 
     try {
@@ -466,6 +476,7 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
           text: 'Look what I colored in Coloring World!',
+          sharePositionOrigin: shareOrigin,
         ),
       );
     } catch (_) {
