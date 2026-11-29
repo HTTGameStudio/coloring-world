@@ -278,13 +278,7 @@ const List<ColoringPageInfo> coloringPages = [
     name: 'Rocket',
     category: 'Space',
     assetPath: 'assets/images/space_rocket_001.png',
-  ),
-  ColoringPageInfo(
-    id: 'spaceship_001',
-    name: 'Spaceship',
-    category: 'Space',
-    assetPath: 'assets/images/space_spaceship_001.png',
-  ),
+  ),  
   ColoringPageInfo(
     id: 'spaceship_002',
     name: 'Space Cruiser',
