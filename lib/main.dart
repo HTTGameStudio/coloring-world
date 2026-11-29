@@ -1,8 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import 'screens/splash_screen.dart';
+import 'screens/sound_service.dart';
+import 'screens/studio_intro_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Read the saved sound setting first, then start loading the intro jingle.
+  await SoundService.loadSettings();
+  unawaited(SoundService.prepareIntro());
   runApp(const ColoringWorldApp());
 }
 
@@ -22,7 +29,7 @@ class ColoringWorldApp extends StatelessWidget {
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFFFF8F0),
       ),
-      home: const SplashScreen(),
+      home: const StudioIntroScreen(),
     );
   }
 }

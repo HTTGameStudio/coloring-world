@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'flood_fill_coloring_screen.dart';
 import 'category_pages_screen.dart';
 import 'coloring_pages_data.dart';
+import 'settings_dialog.dart';
 import 'sound_service.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -40,38 +41,57 @@ class HomeScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: const Color(0xFFFFF8F0),
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(height: constraints.maxHeight * 0.04),
-                    _TitleSection(titleSize: titleSize),
-                    SizedBox(height: constraints.maxHeight * 0.05),
-                    _StartColoringButton(
-                      onPressed: () => _openRandomPage(context),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(height: constraints.maxHeight * 0.04),
+                        _TitleSection(titleSize: titleSize),
+                        SizedBox(height: constraints.maxHeight * 0.05),
+                        _StartColoringButton(
+                          onPressed: () => _openRandomPage(context),
+                        ),
+                        SizedBox(height: constraints.maxHeight * 0.06),
+                        const Text(
+                          'Categories',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF37474F),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        _CategoryGrid(categories: _categories),
+                        SizedBox(height: constraints.maxHeight * 0.04),
+                      ],
                     ),
-                    SizedBox(height: constraints.maxHeight * 0.06),
-                    const Text(
-                      'Categories',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF37474F),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    _CategoryGrid(categories: _categories),
-                    SizedBox(height: constraints.maxHeight * 0.04),
-                  ],
-                ),
+                  ),
+                );
+              },
+            ),
+            Positioned(
+              top: 4,
+              right: 8,
+              child: IconButton(
+                tooltip: 'Settings',
+                iconSize: 30,
+                color: const Color(0xFF8D6E63),
+                icon: const Icon(Icons.settings_rounded),
+                onPressed: () {
+                  SoundService.playClick();
+                  showSettingsDialog(context);
+                },
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
