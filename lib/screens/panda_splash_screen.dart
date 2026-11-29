@@ -18,8 +18,8 @@ class _PandaSplashScreenState extends State<PandaSplashScreen>
   static const String _imageAsset = 'assets/branding/panda_splash.png';
   static const Color _turquoise = Color(0xFF0ACCD2);
 
-  static const Duration _enterDuration = Duration(milliseconds: 500);
-  static const Duration _holdDuration = Duration(milliseconds: 300);
+  static const Duration _enterDuration = Duration(milliseconds: 600);
+  static const Duration _holdDuration = Duration(milliseconds: 900);
   static const Duration _popDuration = Duration(milliseconds: 150);
   static const Duration _revealDuration = Duration(milliseconds: 550);
 
