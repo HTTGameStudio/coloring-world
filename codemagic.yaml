@@ -10,8 +10,10 @@ workflows:
       xcode: latest
       cocoapods: default
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.turanterzi.coloringworld
+        provisioning_profiles:
+          - coloring_world_app_store_v2
+        certificates:
+          - coloring_world_distribution
     scripts:
       - name: Set up code signing settings on Xcode project
         script: xcode-project use-profiles

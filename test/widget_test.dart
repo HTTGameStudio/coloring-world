@@ -13,7 +13,7 @@ void main() {
     expect(find.text('Start Coloring'), findsOneWidget);
     expect(find.text('Categories'), findsOneWidget);
     expect(find.text('Animals'), findsOneWidget);
-    expect(find.text('Dinosaurs'), findsOneWidget);
+    expect(find.text('Mix'), findsOneWidget);
     expect(find.text('Vehicles'), findsOneWidget);
     expect(find.text('Space'), findsOneWidget);
   });

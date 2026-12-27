@@ -56,3 +56,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Play Age Signals API: the age-range signal that some state laws require apps to request.
+    implementation("com.google.android.play:age-signals:0.0.6")
+}

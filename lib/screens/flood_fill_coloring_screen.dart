@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
 import 'parental_gate.dart';
+import 'saved_colors.dart';
 import 'sound_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
@@ -72,6 +73,12 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
     Colors.white,
   ];
 
+  // How many of the newest saved colors are shown next to the presets.
+  static const int _quickColorCount = 4;
+
+  // Custom colors picked with the wheel, newest first.
+  List<Color> _savedColors = [];
+
   List<_FillAction> _fillActions = [];
   List<List<_FillAction>> _history = [];
 
@@ -86,6 +93,13 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
   void initState() {
     super.initState();
     _loadImage();
+    _loadSavedColors();
+  }
+
+  Future<void> _loadSavedColors() async {
+    final saved = await SavedColors.load();
+    if (!mounted) return;
+    setState(() => _savedColors = saved);
   }
 
   Future<void> _loadImage() async {
@@ -519,31 +533,52 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
     );
   }
 
+  // Presets, then the newest custom colors, then the color wheel. Every item
+  // sits in a square of [cell], so selecting a color never moves the others.
+  List<Widget> _buildPaletteItems(double cell) {
+    final small = cell - 7;
+    return [
+      for (final c in colors) _colorSwatch(c, cell: cell),
+      for (var i = 0; i < _quickColorCount; i++)
+        if (i < _savedColors.length)
+          _colorSwatch(_savedColors[i], cell: cell)
+        else
+          _buildEmptySlot(cell: cell, size: small),
+      SizedBox.square(
+        dimension: cell,
+        child: Center(child: _buildColorWheelButton(size: small)),
+      ),
+    ];
+  }
+
   // Horizontal palette used in portrait mode, below the canvas.
-  // Wrapped so 14 colors flow onto two rows instead of squeezing into one.
   Widget _buildColorPaletteHorizontal() {
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 10,
-      runSpacing: 10,
-      children: [
-        ...colors.map((c) => _colorSwatch(c, selectedSize: 40, unselectedSize: 33)),
-        _buildColorWheelButton(size: 33),
-      ],
+      spacing: 3,
+      runSpacing: 3,
+      children: _buildPaletteItems(40),
     );
   }
 
-  // Vertical palette used in landscape mode, as a left-hand strip.
-  // Wrapped to 2 columns so all 8 colors stay visible without cutting off.
-  Widget _buildColorPaletteVertical() {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        ...colors.map((c) => _colorSwatch(c, selectedSize: 42, unselectedSize: 34)),
-        _buildColorWheelButton(size: 34),
-      ],
+  // Vertical palette used in landscape mode, as a left-hand strip with three
+  // columns. The cell size follows [height] so all rows fit without scrolling
+  // on phones.
+  Widget _buildColorPaletteVertical(double height) {
+    const columns = 3;
+    const gap = 2.0;
+    final rows = ((colors.length + _quickColorCount + 1) / columns).ceil();
+    final cell = ((height - (rows - 1) * gap) / rows).clamp(30.0, 42.0);
+    return Center(
+      child: SizedBox(
+        // One extra pixel keeps rounding from pushing a column to the next row.
+        width: columns * cell + (columns - 1) * gap + 1,
+        child: Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: _buildPaletteItems(cell.toDouble()),
+        ),
+      ),
     );
   }
 
@@ -551,7 +586,8 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
   // full color picker so kids (or parents) can choose any color, not just
   // the fixed presets.
   Widget _buildColorWheelButton({required double size}) {
-    final isCustomActive = !colors.contains(selectedColor);
+    final isCustomActive = !colors.contains(selectedColor) &&
+        !_savedColors.take(_quickColorCount).contains(selectedColor);
     return GestureDetector(
       onTap: () {
         SoundService.playClick();
@@ -583,6 +619,30 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
     );
   }
 
+  // A free place for a custom color. Tapping it opens the color picker.
+  Widget _buildEmptySlot({required double cell, required double size}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        SoundService.playClick();
+        _showColorPickerDialog();
+      },
+      child: SizedBox.square(
+        dimension: cell,
+        child: Center(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.grey.shade300, width: 2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showColorPickerDialog() async {
     Color tempColor = selectedColor;
 
@@ -592,11 +652,32 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
         return AlertDialog(
           title: const Text('Pick a color'),
           content: SingleChildScrollView(
-            child: ColorPicker(
-              pickerColor: tempColor,
-              onColorChanged: (c) => tempColor = c,
-              enableAlpha: false,
-              displayThumbColor: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                StatefulBuilder(
+                  builder: (context, setGridState) => _buildSavedColorsGrid(
+                    onSelect: (c) {
+                      SoundService.playClick();
+                      Navigator.of(context).pop(c);
+                    },
+                    onRemove: (c) {
+                      setState(() {
+                        _savedColors = SavedColors.without(_savedColors, c);
+                      });
+                      setGridState(() {});
+                      unawaited(SavedColors.save(_savedColors));
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ColorPicker(
+                  pickerColor: tempColor,
+                  onColorChanged: (c) => tempColor = c,
+                  enableAlpha: false,
+                  displayThumbColor: true,
+                ),
+              ],
             ),
           ),
           actions: [
@@ -619,28 +700,110 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
       },
     );
 
-    if (picked != null) {
-      setState(() => selectedColor = picked);
+    if (picked == null || !mounted) return;
+
+    // A preset is already in the palette, so it does not need a slot.
+    for (final preset in colors) {
+      if (preset.toARGB32() == picked.toARGB32()) {
+        setState(() => selectedColor = preset);
+        return;
+      }
     }
+
+    final color = Color(picked.toARGB32());
+    setState(() {
+      selectedColor = color;
+      _savedColors = SavedColors.withAdded(_savedColors, color);
+    });
+    await SavedColors.save(_savedColors);
   }
 
-  Widget _colorSwatch(Color c, {required double selectedSize, required double unselectedSize}) {
+  // The saved colors at the top of the color picker: filled slots first
+  // (newest at the start), then the free ones.
+  Widget _buildSavedColorsGrid({
+    required ValueChanged<Color> onSelect,
+    required ValueChanged<Color> onRemove,
+  }) {
+    const slotSize = 28.0;
+    return SizedBox(
+      width: 296,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'My colors',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 5,
+            runSpacing: 5,
+            children: [
+              for (var i = 0; i < SavedColors.maxCount; i++)
+                if (i < _savedColors.length)
+                  GestureDetector(
+                    onTap: () => onSelect(_savedColors[i]),
+                    onLongPress: () => onRemove(_savedColors[i]),
+                    child: Container(
+                      width: slotSize,
+                      height: slotSize,
+                      decoration: BoxDecoration(
+                        color: _savedColors[i],
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.grey.shade400,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    width: slotSize,
+                    height: slotSize,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.grey.shade300),
+                    ),
+                  ),
+            ],
+          ),
+          if (_savedColors.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Press and hold a color to remove it',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _colorSwatch(Color c, {required double cell}) {
     final isSelected = selectedColor == c;
+    final size = isSelected ? cell : cell - 7;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () {
         SoundService.playClick();
         setState(() => selectedColor = c);
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: isSelected ? selectedSize : unselectedSize,
-        height: isSelected ? selectedSize : unselectedSize,
-        decoration: BoxDecoration(
-          color: c,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: isSelected ? Colors.black : Colors.grey.shade400,
-            width: 3,
+      child: SizedBox.square(
+        dimension: cell,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: c,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isSelected ? Colors.black : Colors.grey.shade400,
+                width: 3,
+              ),
+            ),
           ),
         ),
       ),
@@ -827,10 +990,12 @@ class _FloodFillColoringScreenState extends State<FloodFillColoringScreen> {
               return Row(
                 children: [
                   SizedBox(
-                    width: 112,
+                    width: 146,
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: _buildColorPaletteVertical(),
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: _buildColorPaletteVertical(
+                        constraints.maxHeight - 12,
+                      ),
                     ),
                   ),
                   Expanded(child: _buildCanvas()),
